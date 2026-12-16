@@ -20,6 +20,9 @@
      aparato (localStorage del navegador) o en archivos descargados: no toca la Raspberry ni la interfaz.
      Biblioteca y paleta: web/graficos.js (todos los gráficos y colores de la página). -->
 <style>
+:root { --c-flecha: url(cursores/flecha.png) 1 1, default; --c-mano: url(cursores/mano.png) 8 1, pointer;
+  --c-coger: url(cursores/coger.png) 12 10, grab; --c-agarra: url(cursores/agarra.png) 12 12, grabbing; }   /* cursores pixel (web/cursores) */
+html { cursor: var(--c-flecha); }
   :root { --tinta: #1b1440; --blanco: #fffdf5; --sombra: rgba(4, 2, 24, .55); --px: 4px; --luz: #ffd34d; --sonido: #5fd3ff; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; }
@@ -28,17 +31,21 @@
   .pix { position: relative; background: var(--c, #fff);
     box-shadow: 0 calc(-1 * var(--px)) 0 0 var(--tinta), 0 var(--px) 0 0 var(--tinta), calc(-1 * var(--px)) 0 0 0 var(--tinta), var(--px) 0 0 0 var(--tinta),
       inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 0 rgba(0,0,0,.16), inset var(--px) var(--px) 0 0 rgba(255,255,255,.55); }
-  .btn { --c: var(--blanco); --px: 3px; font: 800 13px system-ui, sans-serif; color: var(--tinta); border: 0; cursor: pointer; padding: 8px 11px;
+  .btn { --c: var(--blanco); --px: 3px; font: 800 13px system-ui, sans-serif; color: var(--tinta); border: 0; cursor: var(--c-mano, pointer); padding: 8px 11px;
          display: inline-flex; align-items: center; justify-content: center; gap: 6px; user-select: none; text-decoration: none; margin: 0; }
   .btn:active { transform: translateY(2px); }
   .btn.on { --c: var(--tinta); color: var(--blanco); }
   .btn.peligro { --c: #ff5d73; color: #fff; }
-  .btn[disabled] { opacity: .45; cursor: default; }
+  .btn[disabled] { opacity: .45; cursor: var(--c-flecha, default); }
   .btn svg { width: 20px; height: 20px; }
 
   main { position: relative; z-index: 1; height: 100%; display: flex; flex-direction: column; gap: 18px; padding: 16px 20px 24px; }
   header { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
   #logo svg { height: 26px; display: block; }
+  .marcaed { display: flex; align-items: flex-end; gap: 10px; cursor: var(--c-mano, pointer); }
+  .marcaed.publico { cursor: default; }
+  #pulpito { display: block; width: 34px; height: 34px; image-rendering: pixelated; }
+  #pulpito svg { display: block; width: 100%; height: 100%; overflow: visible; }
   .nombre { --c: #fff; --px: 3px; border: 0; font: 800 14px system-ui, sans-serif; color: var(--tinta); padding: 8px 10px; width: 190px; }
   .chip { background: rgba(255,255,255,.1); color: var(--blanco); font-size: 12px; font-weight: 700; padding: 6px 10px; margin-left: auto;
           box-shadow: 0 -2px 0 rgba(255,255,255,.25), 0 2px 0 rgba(0,0,0,.4), -2px 0 0 rgba(255,255,255,.15), 2px 0 0 rgba(0,0,0,.3); }
@@ -47,13 +54,13 @@
   .panel { --c: var(--blanco); padding: 14px 12px; overflow: auto; min-height: 0; display: flex; flex-direction: column; gap: 16px; filter: drop-shadow(0 8px 0 var(--sombra)); }
   .panel h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; opacity: .75; }
   .fila { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-  .marca { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; cursor: pointer; }
+  .marca { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; cursor: var(--c-mano, pointer); }
   .marca input { width: 16px; height: 16px; accent-color: var(--tinta); }
   .nota { font-size: 12px; font-weight: 600; opacity: .75; line-height: 1.45; }
   kbd { font: 800 11px system-ui; padding: 0 4px; box-shadow: inset 0 0 0 2px var(--tinta); }
 
   .herrs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
-  .herr { --c: #fff; --px: 3px; border: 0; height: 42px; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; margin: 0; }
+  .herr { --c: #fff; --px: 3px; border: 0; height: 42px; cursor: var(--c-mano, pointer); display: flex; align-items: center; justify-content: center; padding: 0; margin: 0; }
   .herr svg { width: 28px; height: 28px; }
   .herr.on { --c: var(--luz); }
   .herr:active { transform: translateY(2px); }
@@ -79,7 +86,7 @@
   input[type=range]::-moz-range-track { height: 12px; background: rgba(27,20,64,.15); box-shadow: inset 0 0 0 3px var(--tinta); }
   input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 22px; margin-top: -5px; background: var(--blanco); box-shadow: inset 0 0 0 3px var(--tinta); }
   input[type=range]::-moz-range-thumb { width: 18px; height: 22px; border: 0; border-radius: 0; background: var(--blanco); box-shadow: inset 0 0 0 3px var(--tinta); }
-  select { --c: #fff; --px: 3px; border: 0; font: 800 13px system-ui; color: var(--tinta); padding: 7px 6px; cursor: pointer; max-width: 100%; }
+  select { --c: #fff; --px: 3px; border: 0; font: 800 13px system-ui; color: var(--tinta); padding: 7px 6px; cursor: var(--c-mano, pointer); max-width: 100%; }
 
   .pestanas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; flex: none; }
   .pestanas .btn { padding: 8px 4px; }
@@ -88,21 +95,21 @@
   .actual { display: grid; grid-template-columns: 52px 1fr; gap: 10px; align-items: center; }
   .cuadro { width: 52px; height: 52px; --px: 3px; position: relative; overflow: hidden; }
   .elegir { position: relative; overflow: hidden; }
-  .elegir input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; border: 0; }
+  .elegir input { position: absolute; inset: 0; opacity: 0; cursor: var(--c-mano, pointer); width: 100%; height: 100%; border: 0; }
   #hex { font: 900 13px ui-monospace, Consolas, monospace; }
   .grupo b { display: block; font-size: 12px; margin: 10px 0 6px; }
   .grupo b small { font-weight: 600; opacity: .6; }
   .paleta { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; }
-  .sw { aspect-ratio: 1; border: 0; padding: 0; cursor: pointer; box-shadow: inset 0 0 0 2px rgba(27,20,64,.35); }
+  .sw { aspect-ratio: 1; border: 0; padding: 0; cursor: var(--c-mano, pointer); box-shadow: inset 0 0 0 2px rgba(27,20,64,.35); }
   .sw.sel { box-shadow: inset 0 0 0 3px var(--tinta), inset 0 0 0 5px #fff; }
   .ajedrez { background-image: linear-gradient(var(--k), var(--k)), repeating-conic-gradient(#cfcfd8 0 25%, #fff 0 50%); background-size: auto, 8px 8px; }
 
   .biblio { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-  .miniatura { --c: #fff; --px: 2px; border: 0; padding: 3px; cursor: pointer; aspect-ratio: 1; display: flex; align-items: center; justify-content: center; margin: 0; }
+  .miniatura { --c: #fff; --px: 2px; border: 0; padding: 3px; cursor: var(--c-mano, pointer); aspect-ratio: 1; display: flex; align-items: center; justify-content: center; margin: 0; }
   .miniatura canvas { image-rendering: pixelated; max-width: 100%; max-height: 100%; }
   .miniatura:hover { --c: #d4f3ff; }
   .dibujo { display: grid; grid-template-columns: 52px 1fr auto; gap: 10px; align-items: center; padding: 6px; box-shadow: 0 0 0 3px var(--tinta); background: rgba(255,255,255,.6); }
-  .dibujo canvas { width: 52px; height: 52px; object-fit: contain; image-rendering: pixelated; cursor: pointer; background: repeating-conic-gradient(#cfcfd8 0 25%, #fff 0 50%) 0 0 / 8px 8px; }
+  .dibujo canvas { width: 52px; height: 52px; object-fit: contain; image-rendering: pixelated; cursor: var(--c-mano, pointer); background: repeating-conic-gradient(#cfcfd8 0 25%, #fff 0 50%) 0 0 / 8px 8px; }
   .dibujo .nom { font-weight: 800; font-size: 13px; word-break: break-all; }
   .dibujo small { display: block; font-weight: 600; opacity: .6; font-size: 11px; }
   .dibujo .btn { padding: 6px 8px; }
@@ -127,12 +134,13 @@
 <div class="aviso pix" id="aviso"></div>
 <main>
   <header>
-    <span id="logo"></span>
+    <span class="marcaed" id="marcaed" title="Volver a El Puerto"><span id="pulpito"></span><span id="logo"></span></span>
     <input class="nombre pix" id="nombre" value="dibujo" title="Nombre del dibujo" spellcheck="false">
     <span class="chip" id="chip">16 × 16</span>
     <select class="pix" id="escala" title="Tamaño del PNG que se descarga al guardar (cuánto se agranda cada píxel)"><option value="1">PNG ×1</option><option value="2">PNG ×2</option><option value="4">PNG ×4</option><option value="8" selected>PNG ×8</option><option value="16">PNG ×16</option><option value="32">PNG ×32</option></select>
     <button class="btn pix on" id="guardar" title="Guarda en «Mis dibujos» y descarga el PNG (y el proyecto si es una composición) · Ctrl+S">💾 Guardar</button>
-    <button class="btn pix" id="salir" title="Volver a El Puerto">← Salir</button>
+    <span id="sonbtn" style="display:flex"></span>
+    <button class="btn pix" id="salir" title="Volver a El Puerto"></button>
   </header>
   <div class="cuerpo">
     <aside class="panel pix">
@@ -209,6 +217,7 @@
 <script>const MOVIL = false, animaciones = true;</script>
 <script src="pixel.js"></script>
 <script src="pulpo.js"></script>
+<script src="sonido.js"></script>
 <script src="graficos.js"></script>
 <script>
 "use strict";
@@ -228,6 +237,7 @@ const MAX = 512, lim = v => Math.max(1, Math.min(MAX, v | 0 || 16));
 
 iniciarCielo($("cielo"));
 $("logo").innerHTML = pixTexto("Pixel Art", "#fffdf5", "rgba(95,211,255,.8)");
+pulpoReposo(nuevoEstado($("pulpito")));   // pulpito en reposo (tentáculos y parpadeo); con un clic, a la interfaz
 function aviso(t, ms = 2200) { const a = $("aviso"); a.textContent = t; a.classList.add("ver"); clearTimeout(aviso.t); aviso.t = setTimeout(() => a.classList.remove("ver"), ms); }
 
 // ---------------------------------------------------------------- guardar en el navegador (comprimido: paleta + tramos iguales)
@@ -251,12 +261,12 @@ function escribirLS(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); re
 function marcar() { cambios = true; pintarEstado(); }
 function pintarEstado() {
   $("chip").textContent = `${W} × ${H}` + (cambios ? " · sin guardar" : ""); $("chip").classList.toggle("cambios", cambios);
-  $("salir").textContent = cambios ? "✕ Salir sin guardar" : "← Salir";
+  $("salir").innerHTML = icono("casa", {}, "");
   $("salir").title = cambios ? "Volver a El Puerto sin guardar (se pierden los cambios)" : "Volver a El Puerto";
 }
 async function seguro(t = "¿Descartar los cambios?\n\nEl dibujo actual no está guardado y se perderá.") { return !cambios || await preguntar(t, { si: "Descartar" }); }
 addEventListener("beforeunload", ev => { if (cambios) { ev.preventDefault(); ev.returnValue = ""; } });
-$("salir").onclick = async () => { if (await seguro("¿Salir sin guardar?\n\nLos cambios de este dibujo se perderán.")) { cambios = false; location.href = "/"; } };
+$("marcaed").onclick = $("salir").onclick = async () => { if (await seguro("¿Salir sin guardar?\n\nLos cambios de este dibujo se perderán.")) { cambios = false; location.href = "/"; } };
 localStorage.removeItem("pto_pixel_actual");   // ya no se usa (antes se guardaba solo)
 
 // ---------------------------------------------------------------- deshacer
@@ -435,7 +445,7 @@ const FUENTES = ["app.html", "pixel.js", "pulpo.js", "sin_conexion.html"];
 // copia pública (GitHub Pages, la genera 19_Interfaces_Control/editor_publico/publicar_editor.js): sin la Raspberry,
 // los colores ya vienen sacados en colores.json y no hay botón para volver a El Puerto
 const PUBLICO = !!window.EDITOR_PUBLICO;
-if (PUBLICO) $("salir").style.display = "none";
+if (PUBLICO) { $("salir").style.display = "none"; $("marcaed").onclick = null; $("marcaed").classList.add("publico"); $("marcaed").title = ""; }
 const fuentes = PUBLICO ? Promise.resolve({}) : Promise.all(FUENTES.map(n => fetch(n).then(r => r.ok ? r.text() : "").catch(() => ""))).then(t => Object.fromEntries(FUENTES.map((n, i) => [n, t[i]])));
 (PUBLICO ? fetch("colores.json").then(r => r.json()) : fuentes.then(f => G.colores(f))).then(g => { gruposColor = g; pintarPaletas(); }).catch(() => {});
 
@@ -604,6 +614,9 @@ $("ancho").value = W; $("alto").value = H;
 requestAnimationFrame(ajustar); addEventListener("resize", () => pintar());
 prepararBiblio();
 })();
+// sonido de la app: banda «editor» y botón de silencio común (sonido.js)
+const pintarSonido = () => { const c = document.getElementById("sonbtn"); c.innerHTML = sonidoBoton("btn pix"); const v = c.querySelector("svg"); if (v) v.style.cssText = "width:20px;height:20px;display:block"; };
+pintarSonido(); sonidoAlCambiar(pintarSonido); sonidoBanda("editor"); if (!window.EDITOR_PUBLICO) sonidoSeguirPi();
 </script>
 </body>
 </html>

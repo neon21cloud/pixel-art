@@ -55,6 +55,7 @@ const ICONOS = {
   piano:    ["................","................","kkkkkkkkkkkkkkkk","kwwkkwkkwwkkwkkk","kwwkkwkkwwkkwkkk",
              "kwwkkwkkwwkkwkkk","kwwkkwkkwwkkwkkk","kwwwkwwkwwwkwwwk","kwwwkwwkwwwkwwwk","kwwwkwwkwwwkwwwk",
              "kwwwkwwkwwwkwwwk","kwwwkwwkwwwkwwwk","kkkkkkkkkkkkkkkk","................","................","................"],
+  altavoz:  ["................","................",".......kk.......","......kxk...k...",".....kxxk....k..","kkkkkxxxk.k...k.","kxxxxxxxk..k..k.","kxxxxxxxk..k..k.","kxxxxxxxk..k..k.","kkkkkxxxk.k...k.",".....kxxk....k..","......kxk...k...",".......kk.......","................","................","................"],
   silencio: ["................","................",".......kk.......","......kxk.......",".....kxxk.......","kkkkkxxxk..k...k","kxxxxxxxk...k.k.","kxxxxxxxk....k..","kxxxxxxxk...k.k.","kkkkkxxxk..k...k",".....kxxk.......","......kxk.......",".......kk.......","................","................","................"],
   engranaje:["................","......kkkk......","...kk.kxxk.kk...","..kxxkkxxkkxxk..","..kxxxxxxxxxxk..",
              "...kxxxkkxxxk...",".kkkxxk..kxxkkk.",".kxxxxk..kxxxxk.",".kxxxxk..kxxxxk.",".kkkxxk..kxxkkk.",
@@ -73,6 +74,7 @@ const ICONOS = {
   candado:  ["................",".....kkkkkk.....","....kxxxxxxk....","...kxkkkkkkxk...","...kxk....kxk...",
              "...kxk....kxk...","..kkkkkkkkkkkk..","..kyyyyyyyyyyk..","..kyyyykkyyyyk..","..kyyyykkyyyyk..",
              "..kyyyyykyyyyk..","..kyyyyykyyyyk..","..kyyyyyyyyyyk..","..kkkkkkkkkkkk..","................","................"],
+  casa:     ["................",".......kk.......","......krrk......",".....krrrrk.....","....krrrrrrk....","...krrrrrrrrk...","..krrrrrrrrrrk..",".kkkkkkkkkkkkkk.","..kwwwwwwwwwwk..","..kwkkkwkkkkwk..","..kwkckwkookwk..","..kwkkkwkookwk..","..kwwwwwkookwk..","..kwwwwwkookwk..","..kkkkkkkkkkkk..","................"],
   abierto:  [".....kkkkkk.....","....kxxxxxxk....","...kxkkkkkkxk...","...kxk....kxk...","...kxk....kkk...",
              "...kxk..........","..kkkkkkkkkkkk..","..kvvvvvvvvvvk..","..kvvvvkkvvvvk..","..kvvvvkkvvvvk..",
              "..kvvvvvkvvvvk..","..kvvvvvkvvvvk..","..kvvvvvvvvvvk..","..kkkkkkkkkkkk..","................","................"],
@@ -198,7 +200,7 @@ function preguntar(texto, { si = "Sí", no = "Cancelar", solo = false, ancho = 4
       .dlgcaja h4 { margin:0 0 10px; font-size:16px; font-weight:900; }
       .dlgcaja.peligro h4 { color:#a3203c; }
       .dlgbotones { display:flex; gap:12px; justify-content:flex-end; margin-top:22px; }
-      .dlgbotones button { --c:#ffffff; --px:3px; border:0; padding:9px 16px; font:900 14px system-ui,sans-serif; color:#1b1440; cursor:pointer; margin:0; }
+      .dlgbotones button { --c:#ffffff; --px:3px; border:0; padding:9px 16px; font:900 14px system-ui,sans-serif; color:#1b1440; cursor:var(--c-mano, pointer); margin:0; }
       .dlgbotones button.si { --c:#7be36b; }
       .dlgcaja.peligro .dlgbotones button.si { --c:#ff6b8a; }
       .dlgbotones button:active { transform:translateY(2px); }`;
@@ -236,7 +238,7 @@ function pedirPin(titulo = "PIN para quitar el candado") {
       .pinpuntos.mal i { box-shadow:inset 0 0 0 3px #d22c4c; animation:pintiembla .3s; }
       @keyframes pintiembla { 25% { transform:translateX(-4px) } 75% { transform:translateX(4px) } }
       .pinteclas { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
-      .pinteclas button { --c:#d4f3ff; --px:3px; border:0; height:48px; font:900 20px system-ui,sans-serif; color:#1b1440; cursor:pointer; margin:0; }
+      .pinteclas button { --c:#d4f3ff; --px:3px; border:0; height:48px; font:900 20px system-ui,sans-serif; color:#1b1440; cursor:var(--c-mano, pointer); margin:0; }
       .pinteclas button:active { transform:translateY(2px); }`;
     document.head.appendChild(st);
   }

@@ -7,6 +7,8 @@
 const PULPO = {"reposo":["...kkkkkkk...","..kRHHRRRRk..",".kRHRRRRRRRk.",".kRRRRRRRRRk.","kRRRRRRRRRRRk","kRRkRRRRRkRRk","kRRkRRRRRkRRk","kRRkRRRRRkRDk",".kRRRRRRRRDk.","kRRkRRkRRkRDk","kkk.kk.kk.kkk"],"reposo2":["...kkkkkkk...","..kRHHRRRRk..",".kRHRRRRRRRk.",".kRRRRRRRRRk.","kRRRRRRRRRRRk","kRRkRRRRRkRRk","kRRkRRRRRkRRk","kRRkRRRRRkRDk",".kRRRRRRRRDk.","kRRkRRkRRkRDk","kk.kk.k.kk.kk"],"parpadeo":["...kkkkkkk...","..kRHHRRRRk..",".kRHRRRRRRRk.",".kRRRRRRRRRk.","kRRRRRRRRRRRk","kRRRRRRRRRRRk","kRkkRRRRRkkRk","kRRRRRRRRRRDk",".kRRRRRRRRDk.","kRRkRRkRRkRDk","kkk.kk.kk.kkk"],"agacha":["....kkkkkkk....","...kRHHRRRRk...","..kRHRRRRRRRk..","..kRRRRRRRRRk..",".kRRRRRRRRRRRk.",".kRRkkRRRkkRRk.",".kRRRRRRRRRRDk.","..kRkRRRRRkRk..","kRRkRRkkkRRkRDk",".kk.kk...kk.kk."],"estira":["...kkkkkk...","..kRHHRRRk..",".kRHRRRRRRk.",".kRRRRRRRRk.","kRRkRRRRkRRk","kRRkRRRRkRRk","kRRkRRRRkRRk","kRRRRRRRRRRk","kRRRRRRRRRDk",".kRRRRRRRDk.",".kRkRkkRkRk.",".kRkRkkRkRk.","kRkkRkkRkkRk","kk.kRkkRk.kk","...kk..kk..."],"aire":["....kkkkkk....","...kRHHRRRk...","..kRHRRRRRRk..","..kRRRRRRRRk..",".kRRkRRRRkRRk.",".kRRkRRRRkRRk.",".kRRkRRRRkRRk.",".kRRRRRRRRRRk.",".kRRRRRRRRRDk.","..kRRRRRRRDk..",".kkRkRkkRkRkk.","kRRkkRkkRkkRRk",".kkkRk..kRkkk.","...kRk..kRk...","....k....k...."],"aterriza":["....kkkkkkk....","...kRHHRRRRk...","..kRHRRRRRRRk..","..kRRRRRRRRRk..",".kRRRRRRRRRRRk.",".kRRkkRRRkkRRk.",".kRRRRRRRRRRDk.","kRkRRRRRRRRDkRk","kRRkkRRkRRkkRRk",".kkkRRk.kRRkkk.","....kk...kk...."]};
 const PULPO_COL = { k: "#1b1440", R: "#e8325a", H: "#ff8fb0", D: "#a81c46", g: "#8d97b5", G: "#c9d0e4", W: "#ffffff", L: "#ffd0de" };
 const PULPO_SVG = {};
+// efectos de sonido del pulpo (sonido.js; si la página no lo tiene, no hace nada)
+const pulpoSuena = n => { if (typeof sonidoEfecto === "function") sonidoEfecto(n); };
 function pulpoSVG(n) {
   if (PULPO_SVG[n]) return PULPO_SVG[n];
   const g = PULPO[n], w = g[0].length, ox = Math.floor((16 - w) / 2), oy = 15 - g.length; let r = "";
@@ -89,20 +91,21 @@ function pulpoEscena(nombre, { tapa = "abierta", baja = 0, chispa = 0 } = {}) {
   PULPO[nombre] = L.map(f => f.join("")); return nombre;
 }
 function pulpoPortatil(P) {
-  P.saltando = true; clearTimeout(P.t);
+  P.saltando = true; clearTimeout(P.t); pulpoSuena("pulpo_portatil");
   const p = [[pulpoEscena("pt_cerrado", { tapa: "cerrada" }), 160], [pulpoEscena("pt_medio", { tapa: "media" }), 110]];
   for (let i = 0; i < 16; i++) p.push([pulpoEscena(`pt_teclea${i % 2}${i % 4 === 1 ? "a" : i % 4 === 3 ? "b" : ""}`,
     { baja: i % 2, chispa: i % 4 === 1 ? 1 : i % 4 === 3 ? 2 : 0 }), i % 8 === 7 ? 260 : 110]);   // ráfagas de tecleo con pausas
   p.push([pulpoEscena("pt_abierto", {}), 380], ["pt_medio", 110], ["pt_cerrado", 160], ["agacha", 110], ["reposo2", 90]);
   const sigue = i => { if (i >= p.length) { P.saltando = false; pulpoReposo(P); return; }
+    if (/^pt_teclea/.test(p[i][0]) && i % 2 === 0) pulpoSuena("pulpo_tecla");
     pulpoPon(P, p[i][0]); setTimeout(() => sigue(i + 1), p[i][1]); };
   sigue(0);
 }
 function pulpoSalta(P) {
-  P.agachado = false; if (P.saltando) return; P.saltando = true; clearTimeout(P.t);
+  P.agachado = false; if (P.saltando) return; P.saltando = true; clearTimeout(P.t); pulpoSuena("pulpo_salto");
   const SUBE = 9, VUELO = 460;   // altura en píxeles del dibujo y tiempo en el aire (ms)
   const pasos = [["agacha", 90], ["agacha", 70, "vuelo"], ["aterriza", 110], ["reposo2", 90], ["reposo", 0]];
-  const sigue = i => { const [n, ms, vuelo] = pasos[i]; pulpoPon(P, n);
+  const sigue = i => { const [n, ms, vuelo] = pasos[i]; pulpoPon(P, n); if (n === "aterriza") pulpoSuena("pulpo_aterriza");
     if (vuelo) { const t0 = performance.now();
       const vuela = ahora => { const f = Math.min(1, (ahora - t0) / VUELO), y = 4 * f * (1 - f) * SUBE;
         pulpoPon(P, f < .3 || f > .78 ? "estira" : "aire", y);
@@ -124,7 +127,7 @@ function pulpoAgarra(P, ev) {
       ojos = setTimeout(() => { cerrados = false; pulpoPon(P, cara(), alto); ojos = setTimeout(parpadea, 650); }, 140); }
     else ojos = setTimeout(parpadea, 650); };
   const alza = () => { if (alzado) return; alzado = true; P.saltando = true; clearTimeout(P.t);
-    el.style.cursor = "grabbing"; meta = 3; sube(); ojos = setTimeout(parpadea, 650); };
+    el.style.cursor = "var(--c-agarra, grabbing)"; meta = 3; pulpoSuena("pulpo_coge"); sube(); ojos = setTimeout(parpadea, 650); };
   const t = setTimeout(alza, 180);
   const mueve = e => { raton.x = e.clientX; raton.y = e.clientY;
     if (!alzado && y0 - e.clientY > 4) { clearTimeout(t); alza(); }
@@ -135,7 +138,7 @@ function pulpoAgarra(P, ev) {
     const h0 = alto, t0 = performance.now(), dur = 60 + 45 * Math.sqrt(h0);   // caída con gravedad
     const cae = ahora => { const f = Math.min(1, (ahora - t0) / dur); pulpoPon(P, "estira", h0 * (1 - f * f));
       if (f < 1) { pulpoCuadro(cae); return; }
-      pulpoPon(P, "aterriza"); setTimeout(() => { pulpoPon(P, "reposo2"); setTimeout(() => { P.saltando = false; pulpoReposo(P); }, 90); }, 110); };
+      pulpoPon(P, "aterriza"); pulpoSuena("pulpo_cae"); setTimeout(() => { pulpoPon(P, "reposo2"); setTimeout(() => { P.saltando = false; pulpoReposo(P); }, 90); }, 110); };
     pulpoCuadro(cae); };
   addEventListener("pointermove", mueve); addEventListener("pointerup", suelta); addEventListener("pointercancel", suelta);
 }
