@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1033">
+<title>Pixel Art · El Puerto</title>
+<meta name="description" content="Editor de pixel art: dibuja, compón con los gráficos de El Puerto y descarga en PNG. Se abre y ya está.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Pixel Art · El Puerto">
+<meta property="og:description" content="Editor de pixel art: dibuja, compón con los gráficos de El Puerto y descarga en PNG. Se abre y ya está.">
+<meta property="og:url" content="https://neon21cloud.github.io/pixel-art/">
+<meta property="og:image" content="https://neon21cloud.github.io/pixel-art/vista.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="apple-touch-icon" href="icono.png">
+<link rel="icon" href="icono.png">
+<!-- Editor de pixel art (16-dic-2026). Se abre con el lápiz de la interfaz. Dibuja y guarda SOLO en este
+     aparato (localStorage del navegador) o en archivos descargados: no toca la Raspberry ni la interfaz.
+     Biblioteca y paleta: web/graficos.js (todos los gráficos y colores de la página). -->
+<style>
+  :root { --tinta: #1b1440; --blanco: #fffdf5; --sombra: rgba(4, 2, 24, .55); --px: 4px; --luz: #ffd34d; --sonido: #5fd3ff; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--tinta); background: #0b1033; overflow: hidden; }
+  #cielo { position: fixed; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; z-index: 0; }
+  .pix { position: relative; background: var(--c, #fff);
+    box-shadow: 0 calc(-1 * var(--px)) 0 0 var(--tinta), 0 var(--px) 0 0 var(--tinta), calc(-1 * var(--px)) 0 0 0 var(--tinta), var(--px) 0 0 0 var(--tinta),
+      inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 0 rgba(0,0,0,.16), inset var(--px) var(--px) 0 0 rgba(255,255,255,.55); }
+  .btn { --c: var(--blanco); --px: 3px; font: 800 13px system-ui, sans-serif; color: var(--tinta); border: 0; cursor: pointer; padding: 8px 11px;
+         display: inline-flex; align-items: center; justify-content: center; gap: 6px; user-select: none; text-decoration: none; margin: 0; }
+  .btn:active { transform: translateY(2px); }
+  .btn.on { --c: var(--tinta); color: var(--blanco); }
+  .btn.peligro { --c: #ff5d73; color: #fff; }
+  .btn[disabled] { opacity: .45; cursor: default; }
+  .btn svg { width: 20px; height: 20px; }
+
+  main { position: relative; z-index: 1; height: 100%; display: flex; flex-direction: column; gap: 18px; padding: 16px 20px 24px; }
+  header { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  #logo svg { height: 26px; display: block; }
+  .nombre { --c: #fff; --px: 3px; border: 0; font: 800 14px system-ui, sans-serif; color: var(--tinta); padding: 8px 10px; width: 190px; }
+  .chip { background: rgba(255,255,255,.1); color: var(--blanco); font-size: 12px; font-weight: 700; padding: 6px 10px; margin-left: auto;
+          box-shadow: 0 -2px 0 rgba(255,255,255,.25), 0 2px 0 rgba(0,0,0,.4), -2px 0 0 rgba(255,255,255,.15), 2px 0 0 rgba(0,0,0,.3); }
+
+  .cuerpo { flex: 1; min-height: 0; display: grid; grid-template-columns: 228px minmax(0, 1fr) 312px; gap: 24px; }
+  .panel { --c: var(--blanco); padding: 14px 12px; overflow: auto; min-height: 0; display: flex; flex-direction: column; gap: 16px; filter: drop-shadow(0 8px 0 var(--sombra)); }
+  .panel h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; opacity: .75; }
+  .fila { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .marca { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; cursor: pointer; }
+  .marca input { width: 16px; height: 16px; accent-color: var(--tinta); }
+  .nota { font-size: 12px; font-weight: 600; opacity: .75; line-height: 1.45; }
+  kbd { font: 800 11px system-ui; padding: 0 4px; box-shadow: inset 0 0 0 2px var(--tinta); }
+
+  .herrs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .herr { --c: #fff; --px: 3px; border: 0; height: 42px; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; margin: 0; }
+  .herr svg { width: 28px; height: 28px; }
+  .herr.on { --c: var(--luz); }
+  .herr:active { transform: translateY(2px); }
+  .grosor .btn { width: 40px; }
+
+  .lienzo { --c: rgba(255,253,245,.94); display: flex; flex-direction: column; min-height: 0; min-width: 0; filter: drop-shadow(0 8px 0 var(--sombra)); }
+  #escena { flex: 1; min-height: 0; overflow: auto; display: grid; place-items: center; padding: 18px; }
+  #c { image-rendering: pixelated; cursor: crosshair; touch-action: none; display: block; box-shadow: 0 0 0 3px var(--tinta);
+       background: repeating-conic-gradient(#cfcfd8 0 25%, #e9e9ef 0 50%); }
+  .pie { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; padding: 10px 14px; border-top: 4px dotted rgba(27,20,64,.28); font-size: 13px; font-weight: 800; }
+  .pie input[type=number] { --c: #fff; --px: 2px; border: 0; width: 56px; font: 800 13px system-ui; color: var(--tinta); padding: 5px 4px; text-align: center; }
+  .pie .zoom { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 160px; }
+  #pos { min-width: 70px; text-align: right; opacity: .7; }
+  /* pieza que se está colocando (composición) */
+  .flotbar { display: none; align-items: center; gap: 8px 12px; flex-wrap: wrap; padding: 10px 14px; background: var(--luz); border-bottom: 4px solid var(--tinta); font-weight: 900; font-size: 14px; }
+  .flotbar.ver { display: flex; }
+  .flotbar .nota { flex: 1; min-width: 150px; }
+  header .chip.cambios { background: rgba(255,211,77,.25); }
+  header select { padding: 8px 6px; }
+
+  input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 22px; background: transparent; margin: 0; }
+  input[type=range]::-webkit-slider-runnable-track { height: 12px; background: rgba(27,20,64,.15); box-shadow: inset 0 0 0 3px var(--tinta); }
+  input[type=range]::-moz-range-track { height: 12px; background: rgba(27,20,64,.15); box-shadow: inset 0 0 0 3px var(--tinta); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 22px; margin-top: -5px; background: var(--blanco); box-shadow: inset 0 0 0 3px var(--tinta); }
+  input[type=range]::-moz-range-thumb { width: 18px; height: 22px; border: 0; border-radius: 0; background: var(--blanco); box-shadow: inset 0 0 0 3px var(--tinta); }
+  select { --c: #fff; --px: 3px; border: 0; font: 800 13px system-ui; color: var(--tinta); padding: 7px 6px; cursor: pointer; max-width: 100%; }
+
+  .pestanas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; flex: none; }
+  .pestanas .btn { padding: 8px 4px; }
+  .hoja { display: none; flex-direction: column; gap: 16px; }
+  .hoja.ver { display: flex; }
+  .actual { display: grid; grid-template-columns: 52px 1fr; gap: 10px; align-items: center; }
+  .cuadro { width: 52px; height: 52px; --px: 3px; position: relative; overflow: hidden; }
+  .elegir { position: relative; overflow: hidden; }
+  .elegir input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; border: 0; }
+  #hex { font: 900 13px ui-monospace, Consolas, monospace; }
+  .grupo b { display: block; font-size: 12px; margin: 10px 0 6px; }
+  .grupo b small { font-weight: 600; opacity: .6; }
+  .paleta { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; }
+  .sw { aspect-ratio: 1; border: 0; padding: 0; cursor: pointer; box-shadow: inset 0 0 0 2px rgba(27,20,64,.35); }
+  .sw.sel { box-shadow: inset 0 0 0 3px var(--tinta), inset 0 0 0 5px #fff; }
+  .ajedrez { background-image: linear-gradient(var(--k), var(--k)), repeating-conic-gradient(#cfcfd8 0 25%, #fff 0 50%); background-size: auto, 8px 8px; }
+
+  .biblio { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .miniatura { --c: #fff; --px: 2px; border: 0; padding: 3px; cursor: pointer; aspect-ratio: 1; display: flex; align-items: center; justify-content: center; margin: 0; }
+  .miniatura canvas { image-rendering: pixelated; max-width: 100%; max-height: 100%; }
+  .miniatura:hover { --c: #d4f3ff; }
+  .dibujo { display: grid; grid-template-columns: 52px 1fr auto; gap: 10px; align-items: center; padding: 6px; box-shadow: 0 0 0 3px var(--tinta); background: rgba(255,255,255,.6); }
+  .dibujo canvas { width: 52px; height: 52px; object-fit: contain; image-rendering: pixelated; cursor: pointer; background: repeating-conic-gradient(#cfcfd8 0 25%, #fff 0 50%) 0 0 / 8px 8px; }
+  .dibujo .nom { font-weight: 800; font-size: 13px; word-break: break-all; }
+  .dibujo small { display: block; font-weight: 600; opacity: .6; font-size: 11px; }
+  .dibujo .btn { padding: 6px 8px; }
+  #vista { image-rendering: pixelated; display: block; max-width: 100%; background: repeating-conic-gradient(#cfcfd8 0 25%, #fff 0 50%) 0 0 / 8px 8px; box-shadow: 0 0 0 3px var(--tinta); }
+
+  .aviso { position: fixed; left: 50%; top: 18px; transform: translateX(-50%); z-index: 20; padding: 10px 16px; --c: var(--blanco); font-weight: 800; font-size: 14px; display: none; max-width: 90vw; }
+  .aviso.ver { display: block; }
+  .panel::-webkit-scrollbar, #escena::-webkit-scrollbar { width: 14px; height: 14px; }
+  .panel::-webkit-scrollbar-track, #escena::-webkit-scrollbar-track { background: rgba(27,20,64,.15); box-shadow: inset 0 0 0 3px var(--tinta); }
+  .panel::-webkit-scrollbar-thumb, #escena::-webkit-scrollbar-thumb { background: var(--blanco); box-shadow: inset 0 0 0 3px var(--tinta); }
+
+  @media (max-width: 1100px) { .cuerpo { grid-template-columns: 210px minmax(0, 1fr) 270px; gap: 18px; } .herrs { grid-template-columns: repeat(3, 1fr); } }
+  @media (max-width: 860px) {   /* pantalla estrecha: todo en columna y la página se desliza */
+    body { overflow: auto; } main { height: auto; min-height: 100%; }
+    .cuerpo { grid-template-columns: 1fr; } .lienzo { height: 70vh; order: -1; } .panel { overflow: visible; }
+    .herrs { grid-template-columns: repeat(7, 1fr); }
+  }
+</style>
+</head>
+<body>
+<canvas id="cielo"></canvas>
+<div class="aviso pix" id="aviso"></div>
+<main>
+  <header>
+    <span id="logo"></span>
+    <input class="nombre pix" id="nombre" value="dibujo" title="Nombre del dibujo" spellcheck="false">
+    <span class="chip" id="chip">16 × 16</span>
+    <select class="pix" id="escala" title="Tamaño del PNG que se descarga al guardar (cuánto se agranda cada píxel)"><option value="1">PNG ×1</option><option value="2">PNG ×2</option><option value="4">PNG ×4</option><option value="8" selected>PNG ×8</option><option value="16">PNG ×16</option><option value="32">PNG ×32</option></select>
+    <button class="btn pix on" id="guardar" title="Guarda en «Mis dibujos» y descarga el PNG (y el proyecto si es una composición) · Ctrl+S">💾 Guardar</button>
+    <button class="btn pix" id="salir" title="Volver a El Puerto">← Salir</button>
+  </header>
+  <div class="cuerpo">
+    <aside class="panel pix">
+      <div><h3>Herramientas</h3><div class="herrs" id="herrs"></div></div>
+      <div><h3>Grosor</h3><div class="fila grosor" id="grosor"></div></div>
+      <div><h3>Opciones</h3>
+        <div class="fila" style="flex-direction:column;align-items:flex-start;gap:8px">
+          <label class="marca"><input type="checkbox" id="rellenas"> Formas rellenas</label>
+          <label class="marca"><input type="checkbox" id="espejo"> Simetría (<kbd>M</kbd>)</label>
+          <label class="marca"><input type="checkbox" id="cuadricula" checked> Cuadrícula</label></div></div>
+      <div><h3>Deshacer</h3><div class="fila"><button class="btn pix" id="deshacer" title="Ctrl+Z">↶ Deshacer</button><button class="btn pix" id="rehacer" title="Ctrl+Y">↷</button></div></div>
+      <div><h3>Transformar</h3><div class="fila">
+        <button class="btn pix" id="volteaH" title="Voltear de izquierda a derecha">↔</button>
+        <button class="btn pix" id="volteaV" title="Voltear de arriba abajo">↕</button>
+        <button class="btn pix" id="gira" title="Girar 90°">⟳</button>
+        <button class="btn pix peligro" id="borrarTodo" title="Dejar el lienzo vacío">Vaciar</button></div></div>
+      <div><h3>Vista previa</h3><canvas id="vista"></canvas></div>
+      <div class="nota"><kbd>B</kbd> lápiz · <kbd>E</kbd> goma · <kbd>G</kbd> relleno · <kbd>I</kbd> cuentagotas · <kbd>L</kbd> línea · <kbd>R</kbd> rectángulo · <kbd>O</kbd> círculo<br>
+        Clic derecho = borrar · <kbd>Alt</kbd> + clic = cuentagotas · rueda = zoom · <kbd>Ctrl+S</kbd> guardar</div>
+    </aside>
+
+    <section class="lienzo pix">
+      <div class="flotbar" id="flotbar"><span id="flotnom"></span><span class="nota">Arrastra para colocarla (o flechas; Mayús = de 8 en 8)</span>
+        <button class="btn pix on" id="fijar" title="Enter">✔ Fijar</button><button class="btn pix" id="quitar" title="Esc">✕ Quitar</button></div>
+      <div id="escena"><canvas id="c"></canvas></div>
+      <div class="pie">
+        <span>Tamaño</span><input type="number" id="ancho" min="1" max="512" value="16"><span>×</span><input type="number" id="alto" min="1" max="512" value="16">
+        <button class="btn pix" id="nuevo" title="Lienzo nuevo y vacío de ese tamaño">Nuevo</button>
+        <button class="btn pix" id="redimensionar" title="Cambia el tamaño sin borrar el dibujo">Cambiar tamaño</button>
+        <span class="zoom">🔍<input type="range" id="zoom" min="1" max="64" value="24"><button class="btn pix" id="ajustar" title="Que quepa entero">Ajustar</button></span>
+        <span id="pos"></span>
+      </div>
+    </section>
+
+    <aside class="panel pix">
+      <div class="pestanas"><button class="btn pix" data-h="color">Color</button><button class="btn pix on" data-h="biblio">Biblioteca</button><button class="btn pix" data-h="mios">Mis dibujos</button></div>
+
+      <div class="hoja" id="h-color">
+        <div class="actual"><label class="cuadro pix elegir ajedrez" id="cuadro" title="Elegir otro color"><input type="color" id="selector" value="#e8325a"></label>
+          <div><div id="hex"></div><div class="fila" style="margin-top:6px;flex-wrap:nowrap"><span class="nota" style="opacity:1;font-weight:800">Opacidad</span><input type="range" id="opacidad" min="5" max="100" step="5" value="100"></div></div></div>
+        <div class="fila">
+          <button class="btn pix" id="cogerPantalla" title="Coge un color de cualquier sitio de la pantalla">💧 De la pantalla</button>
+          <button class="btn pix" id="guardarColor" title="Guardar en «Mis colores»">＋ Mis colores</button>
+          <button class="btn pix" id="delDibujo" title="Ver los colores que usa el dibujo">Del dibujo</button></div>
+        <div>
+          <h3>Paleta de la página</h3>
+          <select id="grupoColor"></select>
+          <div id="paletas"></div>
+          <div class="nota" style="margin-top:8px">Todos los colores que usa «El Puerto». Clic = elegir · clic derecho en «Mis colores» = quitar.</div>
+        </div>
+      </div>
+
+      <div class="hoja ver" id="h-biblio">
+        <div class="nota">Todos los gráficos de la interfaz, por elementos. Se usa siempre una <b>copia</b>: la interfaz no cambia.</div>
+        <div><h3>Al tocar un elemento</h3><div class="pestanas" style="grid-template-columns:1fr 1fr">
+          <button class="btn pix on" data-m="abrir" title="Empezar un dibujo a partir de él">Abrir</button>
+          <button class="btn pix" data-m="anadir" title="Ponerlo encima del dibujo actual, para componer">＋ Añadir encima</button></div></div>
+        <select id="carpeta"></select>
+        <div class="biblio" id="biblio"><div class="nota">Preparando…</div></div>
+      </div>
+
+      <div class="hoja" id="h-mios">
+        <div class="nota">«💾 Guardar» lo guarda aquí, en <b>este navegador</b> (no en la Raspberry), y descarga el PNG. Si es una <b>composición</b> (varios elementos), descarga también el <b>proyecto</b> (.json), que se vuelve a abrir aquí.</div>
+        <div class="nota" id="tamDesc"></div>
+        <div class="fila"><button class="btn pix" id="abrirArchivo">📂 Abrir PNG o proyecto…</button></div>
+        <input type="file" id="archivo" accept="image/png,image/gif,image/webp,.json" hidden>
+        <div><h3>Mis dibujos</h3><div class="fila" style="flex-direction:column;align-items:stretch;gap:12px" id="mios"></div></div>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<script>window.EDITOR_PUBLICO = true;</script>
+<script>const MOVIL = false, animaciones = true;</script>
+<script src="pixel.js"></script>
+<script src="pulpo.js"></script>
+<script src="graficos.js"></script>
+<script>
+"use strict";
+(() => {
+const G = GRAFICOS, $ = id => document.getElementById(id);
+const cv = $("c"), ctx = cv.getContext("2d"), buf = document.createElement("canvas"), bctx = buf.getContext("2d");
+const vista = $("vista"), vctx = vista.getContext("2d");
+let W = 16, H = 16, px = [], zoom = 24, herr = "lapiz", color = "#e8325a", alfa = 1, grosor = 1;
+let atras = [], adelante = [], dibujando = false, inicio = null, ultimo = null, copia = null, boton = 0, herrUso = "lapiz";
+// cambios = hay algo sin guardar. composicion = los elementos de la biblioteca que forman el dibujo ({ nombre, carpeta, x, y }).
+// flot = el elemento que se está colocando encima (aún se puede mover): { nombre, carpeta, w, h, px, x, y }
+let cambios = false, composicion = [], flot = null, arrastre = null, modoBiblio = "abrir";
+const vacio = (w, h) => new Array(w * h).fill(null);
+const hex2 = v => Math.round(v).toString(16).padStart(2, "0");
+const efectivo = () => alfa >= 1 ? color : color + hex2(alfa * 255);
+const MAX = 512, lim = v => Math.max(1, Math.min(MAX, v | 0 || 16));
+
+iniciarCielo($("cielo"));
+$("logo").innerHTML = pixTexto("Pixel Art", "#fffdf5", "rgba(95,211,255,.8)");
+function aviso(t, ms = 2200) { const a = $("aviso"); a.textContent = t; a.classList.add("ver"); clearTimeout(aviso.t); aviso.t = setTimeout(() => a.classList.remove("ver"), ms); }
+
+// ---------------------------------------------------------------- guardar en el navegador (comprimido: paleta + tramos iguales)
+function comprimir() {
+  const pal = [], idx = new Map(), d = []; let ant = -2, n = 0;
+  for (const c of px) { let i = -1; if (c) { if (!idx.has(c)) { idx.set(c, pal.length); pal.push(c); } i = idx.get(c); }
+    if (i === ant) n++; else { if (n) d.push(n, ant); ant = i; n = 1; } }
+  if (n) d.push(n, ant);
+  return { w: W, h: H, pal, d, comp: composicion.map(c => Object.assign({}, c)) };
+}
+function descomprimir(o) {
+  if (o.pixels) return { w: o.w, h: o.h, px: o.pixels.slice(0, o.w * o.h) };   // proyecto del editor anterior
+  const p = []; for (let i = 0; i < o.d.length; i += 2) for (let k = 0; k < o.d[i]; k++) p.push(o.d[i + 1] < 0 ? null : o.pal[o.d[i + 1]]);
+  return { w: o.w, h: o.h, px: p };
+}
+function poner(o) { const r = descomprimir(o); W = r.w; H = r.h; px = r.px; composicion = (o.comp || []).map(c => Object.assign({}, c));
+  $("ancho").value = W; $("alto").value = H; colocar(); }
+const leerLS = (k, def) => { try { return JSON.parse(localStorage.getItem(k)) ?? def; } catch (e) { return def; } };
+function escribirLS(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { informar("No cabe en el navegador\n\nBorra algún dibujo de «Mis dibujos» o descárgalo como archivo."); return false; } }
+// nada se guarda solo: «Guardar» o «Salir sin guardar» (y si hay cambios, se pregunta antes de perderlos)
+function marcar() { cambios = true; pintarEstado(); }
+function pintarEstado() {
+  $("chip").textContent = `${W} × ${H}` + (cambios ? " · sin guardar" : ""); $("chip").classList.toggle("cambios", cambios);
+  $("salir").textContent = cambios ? "✕ Salir sin guardar" : "← Salir";
+  $("salir").title = cambios ? "Volver a El Puerto sin guardar (se pierden los cambios)" : "Volver a El Puerto";
+}
+async function seguro(t = "¿Descartar los cambios?\n\nEl dibujo actual no está guardado y se perderá.") { return !cambios || await preguntar(t, { si: "Descartar" }); }
+addEventListener("beforeunload", ev => { if (cambios) { ev.preventDefault(); ev.returnValue = ""; } });
+$("salir").onclick = async () => { if (await seguro("¿Salir sin guardar?\n\nLos cambios de este dibujo se perderán.")) { cambios = false; location.href = "/"; } };
+localStorage.removeItem("pto_pixel_actual");   // ya no se usa (antes se guardaba solo)
+
+// ---------------------------------------------------------------- deshacer
+function apuntar() { atras.push(comprimir()); if (atras.length > 80) atras.shift(); adelante = []; }
+function deshacer() { if (flot) { flot = null; verFlot(); } if (!atras.length) { pintar(); return; } adelante.push(comprimir()); poner(atras.pop()); marcar(); }
+function rehacer() { if (!adelante.length) return; atras.push(comprimir()); poner(adelante.pop()); marcar(); }
+$("deshacer").onclick = deshacer; $("rehacer").onclick = rehacer;
+
+// ---------------------------------------------------------------- pintar el lienzo
+function colocar() {
+  cv.width = W * zoom; cv.height = H * zoom; buf.width = W; buf.height = H;
+  cv.style.backgroundSize = `${zoom * 2}px ${zoom * 2}px`;
+  const e = Math.max(1, Math.floor(200 / Math.max(W, H))); vista.width = W; vista.height = H; vista.style.width = W * e + "px"; vista.style.height = H * e + "px";
+  $("zoom").value = zoom; pintar();
+}
+// mezcla un color encima de otro (para piezas con transparencia, como la nebulosa o el halo de la luna)
+function encima(a, b) {
+  if (!b) return a; if (!a) return b;
+  const B = G.col(b); if (B[3] >= 1) return b;
+  const A = G.col(a), oa = B[3] + A[3] * (1 - B[3]), ch = i => (B[i] * B[3] + A[i] * A[3] * (1 - B[3])) / oa;
+  return "#" + hex2(ch(0)) + hex2(ch(1)) + hex2(ch(2)) + (oa < .998 ? hex2(oa * 255) : "");
+}
+function conPieza() {           // el dibujo con la pieza que se está colocando encima
+  if (!flot) return px; const d = px.slice();
+  for (let y = 0; y < flot.h; y++) for (let x = 0; x < flot.w; x++) { const c = flot.px[y * flot.w + x], X = flot.x + x, Y = flot.y + y;
+    if (c && X >= 0 && Y >= 0 && X < W && Y < H) d[Y * W + X] = encima(d[Y * W + X], c); }
+  return d;
+}
+function pintar(datos = conPieza()) {
+  const img = bctx.createImageData(W, H);
+  for (let i = 0; i < datos.length; i++) { const c = datos[i]; if (c) { const [r, g, b, a] = G.col(c); img.data[i * 4] = r; img.data[i * 4 + 1] = g; img.data[i * 4 + 2] = b; img.data[i * 4 + 3] = Math.round(a * 255); } }
+  bctx.putImageData(img, 0, 0);
+  ctx.clearRect(0, 0, cv.width, cv.height); ctx.imageSmoothingEnabled = false; ctx.drawImage(buf, 0, 0, W * zoom, H * zoom);
+  if ($("cuadricula").checked && zoom >= 6) {
+    ctx.strokeStyle = "rgba(27,20,64,.16)"; ctx.lineWidth = 1; ctx.beginPath();
+    for (let x = 1; x < W; x++) { ctx.moveTo(x * zoom + .5, 0); ctx.lineTo(x * zoom + .5, H * zoom); }
+    for (let y = 1; y < H; y++) { ctx.moveTo(0, y * zoom + .5); ctx.lineTo(W * zoom, y * zoom + .5); }
+    ctx.stroke();
+  }
+  if ($("espejo").checked) { ctx.fillStyle = "rgba(232,50,90,.85)"; ctx.fillRect(W * zoom / 2 - 1, 0, 2, H * zoom); }
+  if (flot) {                    // marco de la pieza: blanco y tinta a trazos
+    const r = [flot.x * zoom + 1, flot.y * zoom + 1, flot.w * zoom - 2, flot.h * zoom - 2];
+    ctx.lineWidth = 2; ctx.setLineDash([]); ctx.strokeStyle = "#fffdf5"; ctx.strokeRect(...r);
+    ctx.setLineDash([6, 4]); ctx.strokeStyle = "#1b1440"; ctx.strokeRect(...r); ctx.setLineDash([]);
+  }
+  vctx.clearRect(0, 0, W, H); vctx.drawImage(buf, 0, 0);
+  pintarEstado();
+  $("tamDesc").textContent = `Saldrá de ${W * $("escala").value} × ${H * $("escala").value} px`;
+}
+function ajustar() { const e = $("escena"); zoom = Math.max(1, Math.min(64, Math.floor(Math.min((e.clientWidth - 40) / W, (e.clientHeight - 40) / H)))); colocar(); }
+$("zoom").oninput = ev => { zoom = +ev.target.value; colocar(); };
+$("ajustar").onclick = ajustar;
+$("escena").addEventListener("wheel", ev => { ev.preventDefault(); zoom = Math.max(1, Math.min(64, zoom + (ev.deltaY < 0 ? 1 : -1) * Math.max(1, Math.round(zoom / 8)))); colocar(); }, { passive: false });
+["cuadricula", "espejo"].forEach(id => $(id).onchange = () => pintar());
+$("escala").onchange = () => pintar();
+
+// ---------------------------------------------------------------- herramientas
+const HERR = [["lapiz", "Lápiz (B)", icono("lapiz", {}, "")], ["goma", "Goma (E)"], ["cubo", "Relleno (G)"], ["gotero", "Cuentagotas (I)"],
+  ["linea", "Línea (L)"], ["cuadro", "Rectángulo (R)"], ["circulo", "Círculo (O)"]];
+const svgDe = filas => { let r = ""; filas.forEach((f, y) => [...f].forEach((ch, x) => { if (ch !== ".") r += `<rect x="${x}" y="${y}" width="1" height="1" fill="${PAL[ch]}"/>`; }));
+  return `<svg viewBox="0 0 16 16" shape-rendering="crispEdges">${r}</svg>`; };
+$("herrs").innerHTML = HERR.map(([n, t, s]) => `<button class="herr pix" data-n="${n}" title="${t}">${s || svgDe(G.ICONOS_EDITOR[n])}</button>`).join("");
+function elegirHerr(n) { herr = n; document.querySelectorAll(".herr").forEach(b => b.classList.toggle("on", b.dataset.n === n)); cv.style.cursor = n === "gotero" ? "copy" : "crosshair"; }
+document.querySelectorAll(".herr").forEach(b => b.onclick = () => elegirHerr(b.dataset.n));
+$("grosor").innerHTML = [1, 2, 3, 4].map(g => `<button class="btn pix" data-g="${g}">${g}</button>`).join("");
+function elegirGrosor(g) { grosor = g; document.querySelectorAll("#grosor .btn").forEach(b => b.classList.toggle("on", +b.dataset.g === g)); }
+document.querySelectorAll("#grosor .btn").forEach(b => b.onclick = () => elegirGrosor(+b.dataset.g));
+
+function ponPx(a, x, y, c, g = grosor) {
+  const o = Math.floor((g - 1) / 2);
+  for (let j = 0; j < g; j++) for (let i = 0; i < g; i++) { const xx = x - o + i, yy = y - o + j;
+    if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
+    a[yy * W + xx] = c; if ($("espejo").checked) a[yy * W + (W - 1 - xx)] = c; }
+}
+function linea(x0, y0, x1, y1) {
+  const out = []; let dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, e = dx + dy;
+  for (;;) { out.push([x0, y0]); if (x0 === x1 && y0 === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } }
+  return out;
+}
+function forma(a, tipo, x0, y0, x1, y1, c) {
+  const [xa, xb] = [Math.min(x0, x1), Math.max(x0, x1)], [ya, yb] = [Math.min(y0, y1), Math.max(y0, y1)], llena = $("rellenas").checked;
+  if (tipo === "cuadro") { for (let y = ya; y <= yb; y++) for (let x = xa; x <= xb; x++) if (llena || x === xa || x === xb || y === ya || y === yb) ponPx(a, x, y, c, 1); return; }
+  const cx = (xa + xb) / 2, cy = (ya + yb) / 2, rx = (xb - xa) / 2 + .5, ry = (yb - ya) / 2 + .5;
+  const den = (x, y) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1;
+  for (let y = ya; y <= yb; y++) for (let x = xa; x <= xb; x++)
+    if (den(x, y) && (llena || !den(x + 1, y) || !den(x - 1, y) || !den(x, y + 1) || !den(x, y - 1))) ponPx(a, x, y, c, 1);
+}
+function rellenar(x, y, c) {
+  const t = px[y * W + x]; if (t === c) return;
+  const pila = [[x, y]];
+  while (pila.length) { const [a, b] = pila.pop(); if (a < 0 || b < 0 || a >= W || b >= H || px[b * W + a] !== t) continue;
+    px[b * W + a] = c; pila.push([a + 1, b], [a - 1, b], [a, b + 1], [a, b - 1]); }
+  if ($("espejo").checked) { const mx = W - 1 - x; if (px[y * W + mx] === t) rellenar(mx, y, c); }
+}
+const celda = ev => { const r = cv.getBoundingClientRect(); return [Math.floor((ev.clientX - r.left) / r.width * W), Math.floor((ev.clientY - r.top) / r.height * H)]; };
+const dentro = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
+
+cv.addEventListener("contextmenu", ev => ev.preventDefault());
+cv.addEventListener("pointerdown", ev => {
+  cv.setPointerCapture(ev.pointerId); const [x, y] = celda(ev); boton = ev.button;
+  if (flot) { arrastre = [x - flot.x, y - flot.y]; return; }       // con una pieza encima, arrastrar la mueve
+  if (!dentro(x, y)) return;
+  herrUso = ev.altKey ? "gotero" : herr;
+  const c = boton === 2 || herrUso === "goma" ? null : efectivo();
+  if (herrUso === "gotero") { const v = px[y * W + x]; if (v) { ponerColor(v); aviso("💧 " + v, 1200); } return; }
+  apuntar();
+  if (herrUso === "cubo") { rellenar(x, y, c); pintar(); marcar(); return; }
+  dibujando = true; inicio = [x, y]; ultimo = [x, y];
+  if (["linea", "cuadro", "circulo"].includes(herrUso)) { copia = px.slice(); movimiento(ev); return; }
+  ponPx(px, x, y, c); pintar();
+});
+function movimiento(ev) {
+  const [x, y] = celda(ev); $("pos").textContent = dentro(x, y) ? `${x}, ${y}` : "";
+  if (flot && arrastre) { const nx = x - arrastre[0], ny = y - arrastre[1]; if (nx !== flot.x || ny !== flot.y) { flot.x = nx; flot.y = ny; pintar(); } return; }
+  if (!dibujando) return;
+  const c = boton === 2 || herrUso === "goma" ? null : efectivo();
+  if (copia) { const tmp = copia.slice();
+    if (herrUso === "linea") linea(inicio[0], inicio[1], x, y).forEach(([a, b]) => ponPx(tmp, a, b, c)); else forma(tmp, herrUso, inicio[0], inicio[1], x, y, c);
+    px = tmp; pintar(); return; }
+  linea(ultimo[0], ultimo[1], x, y).forEach(([a, b]) => ponPx(px, a, b, c)); ultimo = [x, y]; pintar();
+}
+cv.addEventListener("pointermove", movimiento);
+const fin = () => { if (dibujando) marcar(); dibujando = false; copia = null; arrastre = null; };
+cv.addEventListener("pointerup", fin); cv.addEventListener("pointercancel", fin);
+cv.addEventListener("pointerleave", () => { if (!dibujando) $("pos").textContent = ""; });
+
+// ---------------------------------------------------------------- transformar y tamaño
+const transformar = f => { if (flot) fijar(); apuntar(); f(); colocar(); marcar(); };
+$("volteaH").onclick = () => transformar(() => { const n = vacio(W, H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) n[y * W + x] = px[y * W + W - 1 - x]; px = n; });
+$("volteaV").onclick = () => transformar(() => { const n = vacio(W, H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) n[y * W + x] = px[(H - 1 - y) * W + x]; px = n; });
+$("gira").onclick = () => transformar(() => { const n = vacio(H, W); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) n[x * H + (H - 1 - y)] = px[y * W + x]; px = n; [W, H] = [H, W]; $("ancho").value = W; $("alto").value = H; });
+$("borrarTodo").onclick = async () => { if (await preguntar("¿Vaciar el lienzo?\n\nSe puede deshacer con «Deshacer».", { si: "Vaciar" })) transformar(() => { px = vacio(W, H); }); };
+$("nuevo").onclick = async () => { if (!(await seguro())) return; flot = null; verFlot();
+  apuntar(); W = lim($("ancho").value); H = lim($("alto").value); px = vacio(W, H); composicion = []; $("nombre").value = "dibujo"; cambios = false; ajustar(); };
+$("redimensionar").onclick = () => transformar(() => { const nw = lim($("ancho").value), nh = lim($("alto").value), n = vacio(nw, nh);
+  for (let y = 0; y < Math.min(H, nh); y++) for (let x = 0; x < Math.min(W, nw); x++) n[y * nw + x] = px[y * W + x]; W = nw; H = nh; px = n; });
+
+// ---------------------------------------------------------------- color y paletas
+let gruposColor = [], misColores = leerLS("pto_pixel_colores", []);
+function ponerColor(c) {
+  const k = G.norm(c); color = k.slice(0, 7); alfa = k.length > 7 ? Math.round(parseInt(k.slice(7), 16) / 255 * 20) / 20 : 1;
+  $("selector").value = color; $("opacidad").value = Math.round(alfa * 100); verColor();
+}
+function verColor() {
+  $("cuadro").style.setProperty("--k", efectivo()); $("hex").textContent = efectivo() + (alfa < 1 ? `  (${Math.round(alfa * 100)} %)` : "");
+  document.querySelectorAll(".sw").forEach(s => s.classList.toggle("sel", s.dataset.c === efectivo()));
+}
+$("selector").oninput = ev => { color = ev.target.value; verColor(); };
+$("opacidad").oninput = ev => { alfa = ev.target.value / 100; verColor(); };
+$("cogerPantalla").onclick = async () => {
+  if (!window.EyeDropper) { informar("Este navegador no deja coger colores de la pantalla\n\nFunciona en Chrome y Edge del ordenador. Mientras, usa el cuentagotas del lienzo (I)."); return; }
+  try { const r = await new EyeDropper().open(); ponerColor(r.sRGBHex); aviso("💧 " + r.sRGBHex, 1200); } catch (e) {}
+};
+$("guardarColor").onclick = () => { const c = efectivo(); if (!misColores.includes(c)) { misColores.push(c); escribirLS("pto_pixel_colores", misColores); } pintarPaletas(); aviso("Guardado en «Mis colores»", 1200); };
+let delDibujo = null;
+$("delDibujo").onclick = () => { delDibujo = [...new Set(px.filter(Boolean))]; $("grupoColor").value = "Colores del dibujo"; pintarPaletas(); };
+function grupos() {
+  const l = [{ grupo: "Mis colores", colores: misColores.map(c => ({ c, nombre: "mío (clic derecho: quitar)" })), mios: true }];
+  if (delDibujo) l.push({ grupo: "Colores del dibujo", colores: delDibujo.map(c => ({ c, nombre: "del dibujo" })) });
+  return l.concat(gruposColor);
+}
+function pintarPaletas() {
+  const g = grupos(), sel = $("grupoColor").value || "Todos";
+  $("grupoColor").innerHTML = `<option>Todos</option>` + g.map(x => `<option>${x.grupo}</option>`).join("");
+  $("grupoColor").value = g.some(x => x.grupo === sel) ? sel : "Todos";
+  $("paletas").innerHTML = g.filter(x => $("grupoColor").value === "Todos" || x.grupo === $("grupoColor").value).filter(x => x.colores.length || x.mios).map(x =>
+    `<div class="grupo"><b>${x.grupo} <small>(${x.colores.length})</small></b><div class="paleta">${x.colores.map(c =>
+      `<button class="sw ajedrez" style="--k:${c.c}" data-c="${c.c}" ${x.mios ? "data-mio" : ""} title="${c.c} · ${c.nombre.replace(/"/g, "'")}"></button>`).join("") || `<span class="nota" style="grid-column:1/-1">Ninguno todavía: pulsa «＋ Mis colores».</span>`}</div></div>`).join("");
+  document.querySelectorAll(".sw").forEach(s => { s.onclick = () => ponerColor(s.dataset.c);
+    s.oncontextmenu = ev => { ev.preventDefault(); if (!s.hasAttribute("data-mio")) return; misColores = misColores.filter(c => c !== s.dataset.c); escribirLS("pto_pixel_colores", misColores); pintarPaletas(); }; });
+  verColor();
+}
+$("grupoColor").onchange = pintarPaletas;
+// los colores salen de los propios archivos de la página: así están todos
+const FUENTES = ["app.html", "pixel.js", "pulpo.js", "sin_conexion.html"];
+// copia pública (GitHub Pages, la genera 19_Interfaces_Control/editor_publico/publicar_editor.js): sin la Raspberry,
+// los colores ya vienen sacados en colores.json y no hay botón para volver a El Puerto
+const PUBLICO = !!window.EDITOR_PUBLICO;
+if (PUBLICO) $("salir").style.display = "none";
+const fuentes = PUBLICO ? Promise.resolve({}) : Promise.all(FUENTES.map(n => fetch(n).then(r => r.ok ? r.text() : "").catch(() => ""))).then(t => Object.fromEntries(FUENTES.map((n, i) => [n, t[i]])));
+(PUBLICO ? fetch("colores.json").then(r => r.json()) : fuentes.then(f => G.colores(f))).then(g => { gruposColor = g; pintarPaletas(); }).catch(() => {});
+
+// ---------------------------------------------------------------- pestañas
+document.querySelectorAll(".pestanas .btn[data-h]").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".pestanas .btn[data-h]").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll(".hoja").forEach(h => h.classList.toggle("ver", h.id === "h-" + b.dataset.h));
+  if (b.dataset.h === "biblio") prepararBiblio(); if (b.dataset.h === "mios") pintarMios();
+});
+function miniatura(lienzo, w, h, datos) {
+  lienzo.width = w; lienzo.height = h; const c = lienzo.getContext("2d"), img = c.createImageData(w, h);
+  datos.forEach((v, i) => { if (v) { const [r, g, b, a] = G.col(v); img.data.set([r, g, b, Math.round(a * 255)], i * 4); } }); c.putImageData(img, 0, 0);
+}
+
+// ---------------------------------------------------------------- biblioteca (todos los gráficos de la interfaz)
+let biblio = null;
+const cargarImg = src => new Promise(ok => { const i = new Image(); i.onload = () => { const c = document.createElement("canvas"); c.width = i.width; c.height = i.height;
+  const x = c.getContext("2d"); x.drawImage(i, 0, 0); const d = x.getImageData(0, 0, i.width, i.height); ok({ w: i.width, h: i.height, d: d.data }); }; i.onerror = () => ok(null); i.src = src; });
+async function prepararBiblio() {
+  if (biblio) return;
+  biblio = [];
+  const [f, est, ray] = await Promise.all([fuentes, PUBLICO ? null : cargarImg("iconos/estrella.png"), PUBLICO ? null : cargarImg("iconos/rayo.png")]);
+  await new Promise(r => setTimeout(r, 30));       // que se vea «Preparando…»
+  const imgs = {}; if (est) imgs.estrella = est; if (ray) imgs.rayo = ray;
+  biblio = G.catalogo(f, imgs);
+  $("carpeta").innerHTML = Object.entries(G.CARPETAS).map(([k, t]) => `<option value="${k}">${t} (${biblio.filter(e => e.carpeta === k).length})</option>`).join("");
+  pintarBiblio();
+}
+function pintarBiblio() {
+  const l = biblio.filter(e => e.carpeta === $("carpeta").value), caja = $("biblio"); caja.innerHTML = "";
+  l.forEach(e => { const b = document.createElement("button"); b.className = "miniatura pix"; b.title = `${e.nombre} · ${e.r.w}×${e.r.h}\n${e.nota}`;
+    const c = document.createElement("canvas"); miniatura(c, e.r.w, e.r.h, G.aLista(e.r)); const k = Math.max(1, Math.floor(58 / Math.max(e.r.w, e.r.h)));
+    c.style.width = e.r.w * k + "px"; c.style.height = e.r.h * k + "px"; b.appendChild(c);
+    b.onclick = () => (modoBiblio === "anadir" && !lienzoVacio() ? anadir(e) : abrirElemento(e));
+    caja.appendChild(b); });
+}
+$("carpeta").onchange = pintarBiblio;
+document.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { modoBiblio = b.dataset.m;
+  document.querySelectorAll("[data-m]").forEach(x => x.classList.toggle("on", x === b)); });
+const lienzoVacio = () => !composicion.length && !flot && px.every(c => !c);
+// Abrir: empieza un dibujo nuevo a partir del elemento (una copia)
+async function abrirElemento(e) {
+  if (!(await seguro())) return;
+  flot = null; verFlot(); apuntar();
+  W = e.r.w; H = e.r.h; px = G.aLista(e.r); composicion = [{ nombre: e.nombre, carpeta: e.carpeta, x: 0, y: 0 }];
+  $("nombre").value = e.nombre; $("ancho").value = W; $("alto").value = H; cambios = false; ajustar();
+  aviso("Copia de «" + e.nombre + "» abierta");
+}
+// Añadir encima: el elemento queda «flotando» para colocarlo; al fijarlo pasa a ser parte del dibujo (composición)
+function anadir(e) {
+  if (flot) fijar();
+  const antes = cambios; apuntar(); const crece = e.r.w > W || e.r.h > H;
+  if (crece) {          // si no cabe, el lienzo crece (lo de antes se queda arriba a la izquierda)
+    const nw = Math.min(MAX, Math.max(W, e.r.w)), nh = Math.min(MAX, Math.max(H, e.r.h)), n = vacio(nw, nh);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) n[y * nw + x] = px[y * W + x];
+    W = nw; H = nh; px = n; $("ancho").value = W; $("alto").value = H; aviso("El lienzo crece a " + W + "×" + H + " para que quepa");
+  }
+  flot = { nombre: e.nombre, carpeta: e.carpeta, w: e.r.w, h: e.r.h, px: G.aLista(e.r), x: Math.floor((W - e.r.w) / 2), y: Math.floor((H - e.r.h) / 2), antes };
+  verFlot(); if (crece) ajustar(); else colocar(); marcar();
+}
+function fijar() {
+  if (!flot) return;
+  px = conPieza(); composicion.push({ nombre: flot.nombre, carpeta: flot.carpeta, x: flot.x, y: flot.y });
+  flot = null; verFlot(); pintar(); marcar();
+}
+function verFlot() {
+  $("flotbar").classList.toggle("ver", !!flot); cv.style.cursor = flot ? "move" : herr === "gotero" ? "copy" : "crosshair";
+  if (flot) $("flotnom").textContent = "«" + flot.nombre + "»";
+}
+$("fijar").onclick = fijar;
+// quitar la pieza = volver a como estaba antes de añadirla (con o sin cambios pendientes, como antes)
+function quitar() { if (!flot) return; const antes = flot.antes; deshacer(); cambios = antes; pintarEstado(); }
+$("quitar").onclick = quitar;
+
+// ---------------------------------------------------------------- mis dibujos
+let mios = leerLS("pto_pixel_dibujos", []);
+// Guardar: en «Mis dibujos» (este navegador) y se descarga el PNG; si es una composición (2 o más elementos), también el proyecto
+const esComposicion = () => composicion.length >= 2;
+async function guardar() {
+  if (flot) fijar();
+  const n = $("nombre").value.trim() || "dibujo", i = mios.findIndex(d => d.nombre === n);
+  if (i >= 0 && !(await preguntar(`Ya hay un dibujo «${n}»\n\n¿Lo cambio por este?`, { si: "Cambiar" }))) return;
+  const d = Object.assign(comprimir(), { nombre: n, fecha: new Date().toISOString() });
+  const nuevo = mios.slice(); if (i >= 0) nuevo[i] = d; else nuevo.unshift(d);
+  if (!escribirLS("pto_pixel_dibujos", nuevo)) return;
+  mios = nuevo; pintarMios();
+  descargarPng();
+  if (esComposicion()) setTimeout(() => descargar(new Blob([JSON.stringify(d)], { type: "application/json" }), base() + "_proyecto.json"), 400);
+  cambios = false; pintarEstado();
+  aviso(esComposicion() ? "💾 Guardado en Mis dibujos · descargados el PNG y el proyecto" : "💾 Guardado en Mis dibujos · descargado el PNG", 3200);
+}
+$("guardar").onclick = guardar;
+const textoComp = c => c && c.length >= 2 ? "Composición: " + c.map(x => x.nombre).join(" + ") : c && c.length ? "A partir de «" + c[0].nombre + "»" : "";
+function pintarMios() {
+  const l = $("mios"); l.innerHTML = mios.length ? "" : `<div class="nota">Aún no has guardado ninguno.</div>`;
+  mios.forEach((d, i) => { const el = document.createElement("div"); el.className = "dibujo";
+    el.innerHTML = `<canvas title="Abrir"></canvas><div class="nom">${d.nombre.replace(/</g, "&lt;")}<small>${d.w}×${d.h} · ${new Date(d.fecha).toLocaleString("es-ES", { dateStyle: "short", timeStyle: "short" })}</small><small>${textoComp(d.comp).replace(/</g, "&lt;")}</small></div>
+      <div class="fila"><button class="btn pix" data-a="abrir">Abrir</button><button class="btn pix peligro" data-a="borrar" title="Borrar">🗑</button></div>`;
+    miniatura(el.querySelector("canvas"), d.w, d.h, descomprimir(d).px);
+    const abrirlo = async () => { if (!(await seguro())) return; flot = null; verFlot(); apuntar(); poner(d); $("nombre").value = d.nombre; cambios = false; ajustar(); aviso("Abierto: " + d.nombre); };
+    el.querySelector("canvas").onclick = abrirlo; el.querySelector('[data-a="abrir"]').onclick = abrirlo;
+    el.querySelector('[data-a="borrar"]').onclick = async () => { if (!(await preguntar(`¿Borrar el dibujo «${d.nombre}»?\n\nNo se puede deshacer.`, { si: "Borrar" }))) return;
+      mios.splice(i, 1); escribirLS("pto_pixel_dibujos", mios); pintarMios(); };
+    l.appendChild(el); });
+}
+
+// ---------------------------------------------------------------- archivos: abrir y descargar
+function descargar(blob, nombre) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
+const base = () => ($("nombre").value.trim() || "dibujo").replace(/[^\wáéíóúñü\-]+/gi, "_");
+function descargarPng() { pintar(); const s = +$("escala").value, o = document.createElement("canvas"); o.width = W * s; o.height = H * s;
+  const x = o.getContext("2d"); x.imageSmoothingEnabled = false; x.drawImage(buf, 0, 0, W * s, H * s); o.toBlob(b => descargar(b, `${base()}${s > 1 ? "_x" + s : ""}.png`), "image/png"); }
+$("abrirArchivo").onclick = async () => { if (await seguro()) $("archivo").click(); };
+$("archivo").onchange = ev => {
+  const f = ev.target.files[0]; ev.target.value = ""; if (!f) return;
+  const nom = f.name.replace(/\.[^.]+$/, "").replace(/_proyecto$/, "").replace(/_x?\d+$/, "");
+  flot = null; verFlot();
+  if (/\.json$/i.test(f.name)) { f.text().then(t => { try { const o = JSON.parse(t); apuntar(); poner(o); $("nombre").value = o.nombre || nom; cambios = false; ajustar();
+    aviso("Proyecto abierto" + (o.comp && o.comp.length >= 2 ? ": " + o.comp.length + " elementos" : "")); } catch (e) { informar("Ese archivo no es un proyecto del editor"); } }); return; }
+  const img = new Image();
+  img.onload = () => {
+    const t = document.createElement("canvas"); t.width = img.width; t.height = img.height; const tc = t.getContext("2d"); tc.drawImage(img, 0, 0);
+    const d = tc.getImageData(0, 0, t.width, t.height).data;
+    const en = (x, y) => { const i = (y * t.width + x) * 4; return d[i + 3] < 8 ? null : "#" + hex2(d[i]) + hex2(d[i + 1]) + hex2(d[i + 2]) + (d[i + 3] < 250 ? hex2(d[i + 3]) : ""); };
+    // tamaño del «píxel grande» (p. ej. 8 si es un dibujo de 16×16 agrandado a 128): el máximo común divisor de los tramos iguales
+    const mcd = (a, b) => b ? mcd(b, a % b) : a; let g = 0;
+    const tramos = (n, get) => { let r = 1; for (let i = 1; i < n; i++) { if (get(i) === get(i - 1)) r++; else { g = mcd(g, r); r = 1; } } g = mcd(g, r); };
+    const paso = Math.max(1, Math.floor(t.height / 64)); for (let y = 0; y < t.height; y += paso) tramos(t.width, x => en(x, y));
+    for (let x = 0; x < t.width; x += paso) tramos(t.height, y => en(x, y));
+    g = g || 1; const nw = Math.round(img.width / g), nh = Math.round(img.height / g);
+    if (nw > MAX || nh > MAX) { informar(`Imagen demasiado grande\n\nMide ${nw}×${nh} píxeles de dibujo; el máximo es ${MAX}×${MAX}.`); return; }
+    apuntar(); W = nw; H = nh; px = vacio(W, H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) px[y * W + x] = en(Math.min(t.width - 1, Math.floor(x * g + g / 2)), Math.min(t.height - 1, Math.floor(y * g + g / 2)));
+    $("nombre").value = nom; $("ancho").value = W; $("alto").value = H; composicion = []; cambios = false; ajustar();
+    aviso(g > 1 ? `Abierto: ${W}×${H} (cada píxel medía ${g} px)` : `Abierto: ${W}×${H}`);
+  };
+  img.onerror = () => informar("No se ha podido abrir esa imagen");
+  img.src = URL.createObjectURL(f);
+};
+$("nombre").oninput = marcar;
+
+// ---------------------------------------------------------------- teclado
+addEventListener("keydown", ev => {
+  if (document.querySelector(".dlgvelo")) return;
+  const k = ev.key.toLowerCase();
+  if ((ev.ctrlKey || ev.metaKey) && k === "s") { ev.preventDefault(); guardar(); return; }
+  if (ev.target.tagName === "INPUT" && !["checkbox", "range"].includes(ev.target.type) || ev.target.tagName === "SELECT") return;
+  if ((ev.ctrlKey || ev.metaKey) && k === "z") { ev.preventDefault(); ev.shiftKey ? rehacer() : deshacer(); return; }
+  if ((ev.ctrlKey || ev.metaKey) && k === "y") { ev.preventDefault(); rehacer(); return; }
+  if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  if (flot) {                    // pieza encima: flechas = moverla, Enter = fijarla, Esc = quitarla
+    const p = ev.shiftKey ? 8 : 1, d = { arrowleft: [-p, 0], arrowright: [p, 0], arrowup: [0, -p], arrowdown: [0, p] }[k];
+    if (d) { ev.preventDefault(); flot.x += d[0]; flot.y += d[1]; pintar(); return; }
+    if (k === "enter") { ev.preventDefault(); fijar(); return; }
+    if (k === "escape") { ev.preventDefault(); quitar(); return; }
+  }
+  const m = { b: "lapiz", p: "lapiz", e: "goma", g: "cubo", i: "gotero", l: "linea", r: "cuadro", o: "circulo" };
+  if (m[k]) elegirHerr(m[k]);
+  if (k === "m") { $("espejo").checked = !$("espejo").checked; pintar(); }
+  if (k >= "1" && k <= "4") elegirGrosor(+k);
+});
+
+// ---------------------------------------------------------------- inicio: lienzo vacío de 32×32 y la biblioteca abierta
+elegirHerr("lapiz"); elegirGrosor(1); ponerColor(color);
+W = 32; H = 32; px = vacio(W, H); $("nombre").value = "dibujo";
+$("ancho").value = W; $("alto").value = H;
+requestAnimationFrame(ajustar); addEventListener("resize", () => pintar());
+prepararBiblio();
+})();
+</script>
+</body>
+</html>
